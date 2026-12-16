@@ -51,6 +51,16 @@ class HttpClientServiceTest < ActiveSupport::TestCase
     assert_equal '{"status": "ok"}', response.body
   end
 
+  test 'performs PUT and DELETE requests' do
+    put = stub_request(:put, 'https://example.com/idx').with(body: '{"settings":{}}').to_return(status: 200, body: '{}')
+    delete = stub_request(:delete, 'https://example.com/idx').to_return(status: 200, body: '{}')
+
+    assert_predicate HttpClientService.new('https://example.com/idx').put(body: '{"settings":{}}'), :success?
+    assert_predicate HttpClientService.new('https://example.com/idx').delete, :success?
+    assert_requested put
+    assert_requested delete
+  end
+
   test 'sends custom headers' do
     stub_request(:get, 'https://example.com/api')
       .with(headers: { 'X-Api-Key' => 'secret123' })

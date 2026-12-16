@@ -112,3 +112,14 @@ Rails tests now check most of the request/response rules below, so a manual pass
   3. Run `/mcp__quepid__run-experiment` for one iteration: confirm it asks before creating the try, the new try copies the parent's endpoint, fields, rows and tuning variables with only the proposed change, a `Fetch [COMPLETED]` snapshot appears for it, and the per-query comparison matches the case's score history.
 - **Expected:** Both skills only read and orchestrate: no ratings are created or changed (compare the case's rating count before and after). The new try is the case's latest try in the workspace.
 - **Edge cases:** A case the key's owner cannot see is reported as not found. A search endpoint id the owner cannot see is refused by `create_try`. With the worker stopped, the experiment says the run is queued instead of polling forever.
+
+### 18.10 MCP index tools: a BM25 k1/b copy of an Elasticsearch index
+
+- [ ] **Steps:**
+  1. Start the app with `INDEX_TOOLS_ENABLED=true` and connect Claude Code as in 18.9. Use an Elasticsearch or OpenSearch endpoint you own whose credentials may create, fill and delete indices, on a case with a completed run.
+  2. `clone_search_endpoint` onto `<index>-control` and `<index>-k1-1.5-b-0.3`. `get_index_schema` of the original; `create_index` on the first clone with it unchanged and on the second with `similarity.default` BM25 k1 1.5, b 0.3.
+  3. `reindex` the original into each clone and poll `reindex_status` until it completes. On the cluster, compare each copy's document count, settings and mapping `_meta` with the source.
+  4. Make a try on each clone and run both. The two runs score differently on at least some queries.
+  5. `delete_index` the k1 1.5 clone: its index is gone, the endpoint is archived, its try and snapshot are still in the case.
+- **Expected:** The source index is never written to, and its settings and mappings are unchanged. `reindex_status` shows progress while the copy runs.
+- **Edge cases:** A Solr endpoint, someone else's endpoint, and the flag off are refused. `create_index` on an index that exists fails. `reindex` into, and `delete_index` of, an index `create_index` did not make are refused.

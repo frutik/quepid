@@ -19,7 +19,7 @@ class ApplicationMCPTool < ActionMCP::Tool
 
   def report_errors
     yield
-  rescue Error => e
+  rescue Error, IndexAdminService::Error => e
     report_error e.message
   rescue ActiveRecord::RecordInvalid => e
     report_error e.record.errors.full_messages.to_sentence
@@ -61,6 +61,18 @@ class ApplicationMCPTool < ActionMCP::Tool
   def find_snapshot snapshot_id
     Snapshot.where(case_id: current_user.cases_involved_with.select(:id)).find_by(id: snapshot_id) or
       raise Error, "Snapshot #{snapshot_id} not found"
+  end
+
+  # An Elasticsearch or OpenSearch endpoint the user owns, for the index tools.
+  def find_index_endpoint search_endpoint_id
+    raise Error, 'The index tools are turned off on this Quepid' unless Rails.application.config.index_tools_enabled
+
+    endpoint = current_user.search_endpoints_involved_with.find_by(id: search_endpoint_id) or
+      raise Error, "Search endpoint #{search_endpoint_id} not found"
+    raise Error, 'Only Elasticsearch and OpenSearch endpoints have index tools' unless IndexAdminService::ENGINES.include?(endpoint.search_engine)
+    raise Error, "Only the endpoint's owner can use the index tools on it" unless endpoint.owner_id == current_user.id
+
+    endpoint
   end
 
   def visible_queries

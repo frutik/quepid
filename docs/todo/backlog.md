@@ -1059,6 +1059,23 @@ Use the established destinations in the [Documentation index](../README.md).
 
 ## Someday
 
+### P2 I0 C2 — MCP index tools for Solr and Qdrant
+
+The MCP index tools (`clone_search_endpoint`, `get_index_schema`, `create_index`, `reindex`,
+`reindex_status`, `delete_index`; `IndexAdminService`) work on Elasticsearch and OpenSearch only.
+
+1. **Solr:** a collection needs a configset, which holds the schema, so `create_index` has to
+   upload or pick one; copying could use the Collections API `REINDEXCOLLECTION` with `async`
+   and `REQUESTSTATUS`, where the Solr version has it.
+2. **Qdrant:** cloning an endpoint onto another collection is easy, but there is no server-side
+   copy (Quepid would scroll and upsert every point), and BM25 k1/b is computed by the client
+   when it builds sparse vectors, not set on the collection.
+3. **A cheaper k1/b copy:** every copy is a full `_reindex`. A `_clone` of a Quepid-made copy, then
+   close, settings update and open, would skip copying documents, if a k1/b change needs no reindex
+   (not stated in the Elastic docs).
+4. **Archiving in the UI:** archiving a copy's endpoint from the search endpoints page leaves its
+   index on the cluster; only `delete_index` deletes it.
+
 ### P3 I1 C2 — Log skipped rows in TREC and similar exports for review
 
 `TrecExport` skips snapshot docs that have no rating, and the other text and CSV exports leave out or blank rows they can't render. Nothing tells the user or an admin that rows were dropped.

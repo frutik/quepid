@@ -2376,6 +2376,12 @@ parts:
         result: null
         notes: ""
         paths: ["app/mcp/", "config/initializers/action_mcp.rb", "app/models/try.rb", "app/jobs/run_case_evaluation_job.rb", "app/services/fetch_service.rb"]
+      "18.10":
+        title: "MCP index tools: a BM25 k1/b copy of an Elasticsearch index"
+        last_run: null
+        result: null
+        notes: ""
+        paths: ["app/services/index_admin_service.rb", "app/mcp/tools/clone_search_endpoint_tool.rb", "app/mcp/tools/get_index_schema_tool.rb", "app/mcp/tools/create_index_tool.rb", "app/mcp/tools/reindex_tool.rb", "app/mcp/tools/reindex_status_tool.rb", "app/mcp/tools/delete_index_tool.rb"]
   "19":
     file: 19-embedders.md
     scenarios:

@@ -95,6 +95,9 @@ class McpServerTest < ActionDispatch::IntegrationTest
       assert_includes names, 'get_scorer'
       assert_includes names, 'update_scorer'
       assert_includes names, 'copy_case_ratings_to_book'
+      %w[clone_search_endpoint get_index_schema create_index reindex reindex_status delete_index].each do |name|
+        assert_includes names, name
+      end
 
       prompts = JSON.parse(mcp('prompts/list', token: token).body)['result']['prompts'].pluck('name')
 
@@ -388,6 +391,68 @@ class McpServerTest < ActionDispatch::IntegrationTest
       assert_includes joey.search_endpoints_involved_with, endpoint
       assert call_tool('create_search_endpoint', { name: 'x', search_engine: 'es', api_method: 'POST', endpoint_url: '' },
                        token: token_for(joey))['isError']
+    end
+
+    describe 'index tools' do
+      let(:wands) do
+        SearchEndpoint.create!(name: 'WANDS', search_engine: 'es', api_method: 'POST', owner: joey,
+                               endpoint_url: 'http://es.test:9200/wands/_search', basic_auth_credential: 'elastic:secret')
+      end
+
+      test 'clone, create, reindex, poll and delete a copy of an index' do
+        clone = tool('clone_search_endpoint', { search_endpoint_id: wands.id, index_name: 'wands-k1' }, token: token_for(joey))
+
+        assert_equal 'http://es.test:9200/wands-k1/_search', clone['endpoint_url']
+        assert_equal 'WANDS → wands-k1', clone['name']
+        assert_equal 'elastic:secret', SearchEndpoint.find(clone['id']).basic_auth_credential
+
+        create = stub_request(:put, 'http://es.test:9200/wands-k1').to_return(status: 200, body: '{}')
+        tool('create_index', { search_endpoint_id: clone['id'], index_schema: { settings: {}, mappings: {} } }, token: token_for(joey))
+
+        assert_requested create
+
+        stub_request(:get, 'http://es.test:9200/wands-k1/_mapping')
+          .to_return(status: 200, body: { 'wands-k1' => { mappings: { _meta: { created_by: 'quepid' } } } }.to_json)
+        stub_request(:post, 'http://es.test:9200/_reindex?refresh=true&wait_for_completion=false').to_return(status: 200, body: { task: 'n1:7' }.to_json)
+        started = tool('reindex', { source_search_endpoint_id: wands.id, target_search_endpoint_id: clone['id'] }, token: token_for(joey))
+
+        assert_equal 'n1:7', started['task_id']
+
+        stub_request(:get, 'http://es.test:9200/_tasks/n1:7')
+          .to_return(status: 200, body: { completed: false, task: { status: { total: 10, created: 4 } } }.to_json)
+        status = tool('reindex_status', { search_endpoint_id: clone['id'], task_id: 'n1:7' }, token: token_for(joey))
+
+        assert_equal [ false, 10, 4 ], status.values_at('completed', 'total', 'created')
+
+        delete = stub_request(:delete, 'http://es.test:9200/wands-k1').to_return(status: 200, body: '{}')
+        deleted = tool('delete_index', { search_endpoint_id: clone['id'] }, token: token_for(joey))
+
+        assert_requested delete
+        assert deleted['archived']
+      end
+
+      test "refuse another user's endpoint, other engines, a bad index name and the flag off" do
+        assert call_tool('clone_search_endpoint', { search_endpoint_id: wands.id, index_name: 'x' }, token: token_for(matt))['isError']
+        assert call_tool('clone_search_endpoint', { search_endpoint_id: wands.id, index_name: 'Bad/Name' }, token: token_for(joey))['isError']
+
+        solr = search_endpoints(:first_for_case_with_two_tries)
+        assert call_tool('get_index_schema', { search_endpoint_id: solr.id }, token: token_for(joey))['isError']
+
+        Rails.application.config.index_tools_enabled = false
+        assert call_tool('get_index_schema', { search_endpoint_id: wands.id }, token: token_for(joey))['isError']
+      ensure
+        Rails.application.config.index_tools_enabled = true
+      end
+
+      test 'delete_index refuses an index create_index did not make' do
+        stub_request(:get, 'http://es.test:9200/wands/_mapping').to_return(status: 200, body: { wands: { mappings: {} } }.to_json)
+
+        result = call_tool('delete_index', { search_endpoint_id: wands.id }, token: token_for(joey))
+
+        assert result['isError']
+        assert_match(/not made by create_index/, result.dig('content', 0, 'text'))
+        assert_not wands.reload.archived
+      end
     end
 
     test 'create_book copies the scorer scale' do
