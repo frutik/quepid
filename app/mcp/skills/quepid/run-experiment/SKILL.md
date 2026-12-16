@@ -10,8 +10,9 @@ judges rate documents; you never call `rate_document` or `delete_rating` here, a
 document from its text. A result is a **win** only when it survives the evidence rules at the end,
 not when its mean is higher.
 
-Ask before each write (`create_try`, `run_case_evaluation`, `populate_book`, `run_book_judges`),
-unless the contract (step 1) already granted a budget.
+Ask before each write (`create_try`, `run_case_evaluation`, `populate_book`, `run_book_judges`,
+`clone_search_endpoint`, `create_index`, `reindex`, `delete_index`), unless the contract (step 1)
+already granted a budget.
 
 ## 1. Contract
 
@@ -31,7 +32,8 @@ Restate the request as a contract and show it before any write:
   - *query-time*: a try can change it (field weights, match strictness, phrase or rescore weights,
     rows, another existing endpoint);
   - *index-time*: needs index settings or a reindex (analyzers; similarity such as BM25 k1/b on
-    most engines), out of reach of `create_try`;
+    most engines), out of reach of `create_try`. In scope when the index tools are available and the
+    user owns an Elasticsearch or OpenSearch endpoint (Index changes);
   - *unsupported*: the endpoint lacks the feature (hybrid weights on a lexical-only endpoint).
   Index-time and unsupported changes are out of scope; list them in the contract.
 - **Detectable effect**: the smallest case-score change these queries can show (Evidence rules).
@@ -186,7 +188,8 @@ score against the target. Done when the winner is confirmed or reported as tuned
 - out-of-scope allowed changes and why; judging done (pairs, judges) and gaps left.
 
 Quepid opens a case on its newest try: if the best try is older, offer a final `create_try` with
-`parent_try_number` set to it. Don't delete or archive anything.
+`parent_try_number` set to it. Don't delete or archive anything, except indices the user agrees to
+drop (Index changes).
 
 ## Evidence rules
 
@@ -201,6 +204,28 @@ Computed from per-query scores already fetched:
   holdout is the answer; report how many tries the winner was picked from, refine runs included.
 - **Unrated drift**: a delta that comes with a higher unrated share is not evidence until the gap
   is judged.
+
+## Index changes
+
+An index-time change (BM25 k1/b, an analyzer, a subfield) is tested on a new index on the same
+cluster, made from the endpoint's own:
+
+1. `clone_search_endpoint` onto a new index name that says what changes (`wands-k1-1.5-b-0.3`).
+2. `get_index_schema` of the original, change only what the hypothesis names (k1/b:
+   `settings.index.similarity.default`, `{"type": "BM25", "k1": …, "b": …}`), and `create_index` on
+   the clone with it.
+3. `reindex` from the original into the clone; poll `reindex_status` until `completed`, with no
+   failures or error and `documents` equal to `total`. Ratings are keyed on document id: a copy
+   that misses documents is not usable.
+4. `create_try` with the clone's `search_endpoint_id`, then run it (step 6).
+
+- **Control**: first make a copy with the schema unchanged and run the baseline try on it. A fresh
+  copy scores a little differently from the live index, so every index change is compared with
+  this control, never with the original endpoint.
+- **Budget**: each copy counts like a run; ask before each, since it takes the cluster's time and
+  disk. A k1/b sweep refines like any numeric setting (step 6), one copy per value pair.
+- **Clean up**: keep the control and the winner. Offer `delete_index` for the others, and delete
+  only those the user agrees to: tries on a deleted index can no longer be re-run.
 
 ## Why not Bayesian optimisation
 

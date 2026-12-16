@@ -145,6 +145,15 @@ Rails.application.config.require_proxy_with_basic_auth_credentials = bool.deseri
 # Tests run with it on unless they turn it off.
 Rails.application.config.postgres_search_enabled = bool.deserialize(ENV.fetch('POSTGRES_SEARCH_ENABLED', Rails.env.test?))
 
+# == Index tools
+# Off by default: lets the owner of an Elasticsearch or OpenSearch endpoint clone it onto another
+# index, create that index, copy documents into it and delete it over MCP (IndexAdminService),
+# using the endpoint's own credentials, which then need the right to do so on the cluster. Like
+# background runs, the tools reach any host the server can, so with it on any user can send these
+# requests to a cluster that has no security of its own.
+# Tests run with it on unless they turn it off.
+Rails.application.config.index_tools_enabled = bool.deserialize(ENV.fetch('INDEX_TOOLS_ENABLED', Rails.env.test?))
+
 # Require proxying independently of desktop mode; existing endpoints are only warned about.
 Rails.application.config.require_proxy_for_all_search_endpoints = bool.deserialize(ENV.fetch('REQUIRE_PROXY_FOR_ALL_SEARCH_ENDPOINTS', false))
 

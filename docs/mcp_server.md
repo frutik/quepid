@@ -80,6 +80,15 @@ plain ids. AI judges are not published.
 - search endpoints: `create_search_endpoint` (owned by the key's user; no credentials, headers or
   mapper code, which stay in the UI). Background runs fetch `endpoint_url` from the Quepid server,
   so give the address the server reaches, not your browser's `localhost`
+- indices (off unless `INDEX_TOOLS_ENABLED`; Elasticsearch and OpenSearch endpoints the key's user
+  owns): `clone_search_endpoint` (the same endpoint on another index of its cluster, with its
+  credentials and headers), `get_index_schema` (read-only; settings and mappings without what the
+  cluster sets itself), `create_index` (creates the index the endpoint names and marks it in its
+  mapping `_meta`), `reindex` (starts copying one endpoint's index into another's and answers the
+  task id at once), `reindex_status` (read-only; progress, then the target's document count) and
+  `delete_index` (archives the endpoint). `reindex` and `delete_index` only touch indices
+  `create_index` marked. Quepid stores nothing about these indices; the endpoint's credentials need
+  the right to create, fill and delete them. `IndexAdminService` does the work
 
 Tools look records up through the same scopes as the read tools, so they can only change what
 the key's owner can reach. They record the same Ahoy analytics events as the matching REST

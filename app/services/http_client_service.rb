@@ -6,7 +6,7 @@ require 'addressable/uri'
 require 'base64'
 
 # Shared HTTP client service for making external HTTP requests.
-# Used by ProxyController, DownloadPage, and MapperWizardService.
+# Used by ProxyController, DownloadPage, MapperWizardService and IndexAdminService.
 # A postgres:// or postgresql:// URL is answered by PostgresSearchService instead.
 #
 # Features:
@@ -48,13 +48,7 @@ class HttpClientService
   def get params: {}, body: nil
     return postgres_search(body, params) if PostgresSearchService.handles?(@uri)
 
-    connection.get do |req|
-      req.path = @uri.path.presence || '/'
-      apply_timeouts(req)
-      apply_url_query_params(req)
-      params.each { |key, value| req.params[key] = value }
-      req.body = body if body.present?
-    end
+    send_request(:get, params, body)
   end
 
   # Perform a POST request
@@ -64,13 +58,19 @@ class HttpClientService
   def post params: {}, body: nil
     return postgres_search(body, params) if PostgresSearchService.handles?(@uri)
 
-    connection.post do |req|
-      req.path = @uri.path.presence || '/'
-      apply_timeouts(req)
-      apply_url_query_params(req)
-      params.each { |key, value| req.params[key] = value }
-      req.body = body if body.present?
-    end
+    send_request(:post, params, body)
+  end
+
+  # Perform a PUT request (index administration, IndexAdminService)
+  # @return [Faraday::Response]
+  def put params: {}, body: nil
+    send_request(:put, params, body)
+  end
+
+  # Perform a DELETE request (index administration, IndexAdminService)
+  # @return [Faraday::Response]
+  def delete params: {}
+    send_request(:delete, params, nil)
   end
 
   # Build the base URL without path (scheme://host:port)
@@ -100,6 +100,16 @@ class HttpClientService
   def forwarded_basic_auth
     value = @headers.find { |name, _| 'authorization'.casecmp?(name.to_s) }&.last.to_s
     Base64.decode64(value.delete_prefix('Basic ')) if value.start_with?('Basic ')
+  end
+
+  def send_request verb, params, body
+    connection.run_request(verb, nil, nil, nil) do |req|
+      req.path = @uri.path.presence || '/'
+      apply_timeouts(req)
+      apply_url_query_params(req)
+      params.each { |key, value| req.params[key] = value }
+      req.body = body if body.present?
+    end
   end
 
   def connection
