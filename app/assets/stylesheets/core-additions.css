@@ -63,22 +63,6 @@ body {
     min-width: 0;
   }
 
-  /* #case-header's score widget and title are plain inline boxes
-   * (core/index.html.erb, core/_case_header.html.erb) that only sit side by
-   * side when there's room for both - fine above 750px, but below it they
-   * wrap onto separate lines with the full-width widget pushing the title
-   * down. Keep the same left/right layout as desktop instead: the widget's
-   * own width (qscore.css) stays put, and the title takes the rest. */
-  #case-header .col-sm-12 {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  #case-header .case-score-widget {
-    flex-shrink: 0;
-  }
-
   /* The title's own name/try/scorer still run together as one inline
    * phrase, so a case name long enough to wrap lands its own
    * "— Try N — Scorer" metadata on the same ragged line. min-width: 0 lets

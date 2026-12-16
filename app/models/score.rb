@@ -6,6 +6,7 @@
 #
 #  id            :integer          not null, primary key
 #  all_rated     :boolean
+#  extra_scores  :text(65535)
 #  queries       :binary(16777215)
 #  score         :float(24)
 #  created_at    :datetime
@@ -44,6 +45,8 @@ class Score < ApplicationRecord
   # Validations
 
   serialize :queries, coder: JSON
+  # Case-level averages of the case's extra scorers, keyed by scorer id.
+  serialize :extra_scores, coder: JSON
 
   # Scopes
 

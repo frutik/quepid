@@ -26,7 +26,21 @@ export default class extends Controller {
   static values = { snapshotsUrl: String }
 
   connect() {
+    // A class on <body> lets the header and query rows hide the current search's
+    // badges when a comparison leaves "Current" out.
+    this.onDiffChange = () => {
+      const store = this.diffStore()
+      this.element.classList.toggle(
+        "comparing-without-now",
+        store.selections().length > 0 && !store.includeNow()
+      )
+    }
+    this.diffStore()?.addEventListener("change", this.onDiffChange)
     void this.bootstrapSnapshots()
+  }
+
+  disconnect() {
+    this.diffStore()?.removeEventListener("change", this.onDiffChange)
   }
 
   diffStore() {
@@ -127,7 +141,11 @@ export default class extends Controller {
     return this.diffStore().selections()
   }
 
-  async apply({ selections = [], snapshotsUrl }) {
+  currentIncludeNow() {
+    return this.diffStore().includeNow()
+  }
+
+  async apply({ selections = [], includeNow = true, snapshotsUrl }) {
     if (!snapshotsUrl) throw new Error("Snapshot comparison services are not available")
 
     const payloads = await Promise.all(
@@ -136,7 +154,7 @@ export default class extends Controller {
       )
     )
     await this.registerSnapshots(payloads)
-    this.diffStore().enable(selections)
+    this.diffStore().enable(selections, { includeNow })
     await this.refreshAllDiffs()
   }
 

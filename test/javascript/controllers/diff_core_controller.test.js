@@ -152,10 +152,33 @@ describe("DiffCoreController", () => {
 
     expect(controller.snapshotBridgeOutlet.apply).toHaveBeenCalledWith({
       selections: ["2"],
+      includeNow: true,
       snapshotsUrl: "api/cases/1/snapshots"
     })
     expect(controller.closeModal).toHaveBeenCalledOnce()
     expect(controller.updateButtonTarget.disabled).toBe(false)
+  })
+
+  it("compares snapshots without Current only when at least two are picked", async () => {
+    const controller = buildController()
+    controller.snapshotsUrlValue = "api/cases/1/snapshots"
+    controller.closeModal = vi.fn()
+    controller.includeNowTarget = Object.assign(document.createElement("input"), {
+      type: "checkbox",
+      checked: false
+    })
+    controller.hasIncludeNowTarget = true
+
+    await controller.update()
+    expect(controller.snapshotBridgeOutlet.apply).not.toHaveBeenCalled()
+
+    controller.selectionValues = ["2", "3"]
+    await controller.update()
+    expect(controller.snapshotBridgeOutlet.apply).toHaveBeenCalledWith({
+      selections: ["2", "3"],
+      includeNow: false,
+      snapshotsUrl: "api/cases/1/snapshots"
+    })
   })
 
   const alertMessages = () =>

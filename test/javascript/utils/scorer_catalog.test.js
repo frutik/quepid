@@ -26,6 +26,20 @@ describe("scorer catalog", () => {
     )
   })
 
+  it("bootstraps the case's extra scorers and replaces them on selection", async () => {
+    getJson.mockResolvedValue({
+      default: { scorer_id: 7 },
+      extras: [{ scorer_id: 8, name: "AP@10" }]
+    })
+    const catalog = createScorerCatalog()
+
+    await catalog.bootstrap(42)
+    expect(catalog.getExtras()).toEqual([expect.objectContaining({ scorerId: 8, name: "AP@10" })])
+
+    await catalog.selectExtras([])
+    expect(catalog.getExtras()).toEqual([])
+  })
+
   it("resets to a fresh default when the case has no configured scorer", async () => {
     getJson.mockResolvedValue({})
     const catalog = createScorerCatalog()

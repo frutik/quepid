@@ -35,12 +35,20 @@
           <div class="pane_main results-control" data-pane-target="main">
             <div id="case-header" class="row">
               <div class="col-sm-12">
+                <%= render 'core/case_header', kase: @case, a_try: @try, error: nil %>
+
                 <div
-                  class="case-score-widget d-inline-flex align-items-start"
+                  class="case-score-widget d-flex flex-wrap align-items-start row-gap-2 mb-4"
                   data-controller="diff-case-scores"
                 >
-                  <!-- Current case score (Stimulus, store-driven) -->
-                  <div class="case-score">
+                  <!-- Case score (Stimulus, store-driven); extra scorers' badges follow it -->
+                  <div
+                    class="case-score"
+                    data-controller="extra-case-scores"
+                    data-extra-case-scores-case-id-value="<%= @case.id %>"
+                    data-extra-case-scores-extras-url-value="<%= api_case_scorers_extras_path(case_id: @case.id) %>"
+                    data-extra-case-scores-scorers-url-value="<%= api_case_scorers_path(case_id: @case.id) %>"
+                  >
                     <div
                       class="qgraph"
                       data-controller="qgraph"
@@ -69,8 +77,6 @@
                   </div>
 
                 </div>
-
-                <%= render 'core/case_header', kase: @case, a_try: @try, error: nil %>
               </div>
             </div>
 

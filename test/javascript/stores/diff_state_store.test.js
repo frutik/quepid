@@ -15,6 +15,14 @@ describe("DiffStateStore", () => {
     expect(store.snapshot().disabled).toBe(false)
   })
 
+  it("includes Current unless a comparison leaves it out, and again once disabled", () => {
+    expect(store.includeNow()).toBe(true)
+    store.enable([7, 8], { includeNow: false })
+    expect(store.snapshot()).toMatchObject({ selections: ["7", "8"], includeNow: false })
+    store.disable()
+    expect(store.includeNow()).toBe(true)
+  })
+
   it("clears selections when comparisons are disabled", () => {
     store.enable([7])
     store.disable()

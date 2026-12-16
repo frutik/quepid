@@ -175,6 +175,7 @@ class FetchService
   # Returns the created User
   def score_snapshot snapshot, try, user
     queries_detail = {}
+    extra_scorers = @case.extra_scorers.to_a
 
     javascript_scorer = JavascriptScorer.new
 
@@ -211,32 +212,10 @@ class FetchService
 
       # Calculate score with options
       begin
-        scorer = snapshot.scorer
-        code = scorer.code
-
-        score = javascript_scorer.score(
-          docs, best_docs, code,
-          scale: scorer.scale,
-          query: {
-            id:      snapshot_query.query_id,
-            total:   snapshot_query.number_of_results,
-            options: snapshot_query.query.options,
-          }
+        snapshot_query.extra_scores = score_with_extra_scorers(
+          javascript_scorer, extra_scorers, docs, best_docs, snapshot_query
         )
-        # puts "the score is #{score}"
-        # puts "nan?  #{score.nan?}" if score.is_a? Float
-        if score.is_a?(Float) && score.nan?
-          # snapshot_query.query.notes ||= ""
-          # snapshot_query.query.notes << "\n Fetch Service Snapshot #{snapshot_query.snapshot.id}"
-          # snapshot_query.query.notes << "\n Fetch Service Snapshot Query #{snapshot_query.id}, #{snapshot_query.query.query_text}"
-
-          # snapshot_query.query.notes << "\n Score was NaN"
-          # snapshot_query.query.save!
-          # TODO: Confirm with David Fisher this is right.
-          # Appears to happen when your docs are all rated 0 and your best docs are all 0
-          score = 0
-        end
-        snapshot_query.score = score
+        snapshot_query.score = score_with(javascript_scorer, snapshot.scorer, docs, best_docs, snapshot_query)
 
         unless snapshot_query.save
           snapshot_query.query.notes ||= ''
@@ -252,7 +231,8 @@ class FetchService
       end
 
       queries_detail[snapshot_query.query_id] =
-        { score: snapshot_query.score, text: snapshot_query.query.query_text }
+        { score: snapshot_query.score, text: snapshot_query.query.query_text,
+          extra_scores: snapshot_query.extra_scores }
     end
 
     # Unscored queries (scorer error, fail(), no results) are left out of the
@@ -260,13 +240,21 @@ class FetchService
     scores = queries_detail.values.filter_map { |q| q[:score] }
     average_score = scores.any? ? scores.sum.to_f / scores.length : 0.0
 
+    extra_averages = extra_scorers.to_h do |scorer|
+      extra = queries_detail.values.filter_map { |q| q[:extra_scores]&.fetch(scorer.id.to_s, nil) }
+      [ scorer.id.to_s, extra.any? ? extra.sum.to_f / extra.length : nil ]
+    end
+
+    queries_detail.each_value { |q| q.delete(:extra_scores) }
+
     score_data = {
-      all_rated:  nil,
-      queries:    queries_detail,
-      score:      average_score,
-      scorer_id:  @case.scorer.id,
-      try_number: try.try_number,
-      user_id:    user.presence&.id,
+      all_rated:    nil,
+      queries:      queries_detail,
+      score:        average_score,
+      extra_scores: extra_averages.presence,
+      scorer_id:    @case.scorer.id,
+      try_number:   try.try_number,
+      user_id:      user.presence&.id,
     }
 
     score_data
@@ -276,6 +264,30 @@ class FetchService
   # rubocop:enable Metrics/CyclomaticComplexity
   # rubocop:enable Metrics/PerceivedComplexity
   # rubocop:enable Metrics/BlockLength
+
+  # Appears to be NaN when the docs and the best docs are all rated 0; that counts as 0.
+  def score_with javascript_scorer, scorer, docs, best_docs, snapshot_query
+    score = javascript_scorer.score(
+      docs, best_docs, scorer.code,
+      scale: scorer.scale,
+      query: {
+        id:      snapshot_query.query_id,
+        total:   snapshot_query.number_of_results,
+        options: snapshot_query.query.options,
+      }
+    )
+    score.is_a?(Float) && score.nan? ? 0 : score
+  end
+
+  # A failing extra scorer leaves only its own score empty, never the primary's.
+  def score_with_extra_scorers javascript_scorer, extra_scorers, docs, best_docs, snapshot_query
+    extra_scorers.to_h do |scorer|
+      score = score_with(javascript_scorer, scorer, docs, best_docs, snapshot_query)
+      [ scorer.id.to_s, score ]
+    rescue JavascriptScorer::ScoreError
+      [ scorer.id.to_s, nil ]
+    end.presence
+  end
 
   def complete
     @snapshot.name = 'Fetch [CHECKING SNAPSHOTS COUNT]'

@@ -43,6 +43,7 @@ function buildOwner({
       },
       scorer: {
         getDefault: vi.fn(() => scorer),
+        getExtras: vi.fn(() => []),
         select: vi.fn(),
         bootstrap: bootstrapScorer
       },

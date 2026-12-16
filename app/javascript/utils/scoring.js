@@ -179,6 +179,53 @@ export function scoreStateText(score) {
   return ""
 }
 
+/** Shows `text` as the badge's small scorer label under its score; no text, no label. */
+export function renderScoreLabel(badge, text) {
+  let label = badge.querySelector(":scope > .query-score-label")
+  if (!text) {
+    label?.remove()
+    return
+  }
+  if (!label) {
+    label = document.createElement("span")
+    label.className = "query-score-label"
+    badge.append(label)
+  }
+  label.textContent = text
+}
+
+/**
+ * One small query-row badge per extra scorer (`{ scorerId: { name, score, maxScore } }`,
+ * in scorer-id order), placed right after `anchor` and colored on each scorer's own
+ * scale. `badges` holds the ones made on earlier calls; they are reused, and any no
+ * longer needed are removed. Returns the badges now shown.
+ */
+export function renderExtraBadges(anchor, badges = [], extras = {}) {
+  const entries = Object.values(extras || {})
+  while (badges.length > entries.length) badges.pop().remove()
+
+  let previous = anchor
+  entries.forEach(({ name, score, maxScore }, index) => {
+    let badge = badges[index]
+    if (!badge) {
+      badge = document.createElement("div")
+      badge.className = "results-score qscore-query-badge extra-score"
+      badge.append(document.createElement("span"), document.createElement("span"))
+      badge.firstChild.className = "scorable-score"
+      badge.lastChild.className = "query-score-label"
+      badges.push(badge)
+    }
+    const shown = score ?? "?"
+    badge.style.backgroundColor = scoreToColor(shown, maxScore || 1)
+    badge.firstChild.textContent = formatScore(shown)
+    badge.lastChild.textContent = name
+    badge.title = name
+    previous.after(badge)
+    previous = badge
+  })
+  return badges
+}
+
 export function renderScoreState(element, score) {
   const text = scoreStateText(score)
   let state = element.querySelector(".score-state")

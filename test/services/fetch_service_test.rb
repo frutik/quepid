@@ -668,6 +668,33 @@ class FetchServiceTest < ActiveSupport::TestCase
       assert_in_delta(0.5, snapshot_query.score)
     end
 
+    it 'scores every query with the extra scorers too, keyed by scorer id' do
+      extra = Scorer.create!(name: 'always one', code: 'setScore(1)', scale: [ 0, 1 ], communal: true)
+      acase.extra_scorers << extra
+
+      fetch_service = FetchService.new options
+      fetch_service.begin acase, atry
+      score_data = fetch_service.score_snapshot(asnapshot, atry, nil)
+
+      assert_in_delta(0.25, score_data[:score]) # the primary is unchanged
+      assert_equal({ extra.id.to_s => 1.0 }, score_data[:extra_scores])
+      assert_nil score_data[:queries][snapshot_query.query_id][:extra_scores]
+      assert_equal({ extra.id.to_s => 1 }, snapshot_query.reload.extra_scores)
+    end
+
+    it 'leaves only a failing extra scorer unscored' do
+      extra = Scorer.create!(name: 'broken', code: 'fail()', scale: [ 0, 1 ], communal: true)
+      acase.extra_scorers << extra
+
+      fetch_service = FetchService.new options
+      fetch_service.begin acase, atry
+      score_data = fetch_service.score_snapshot(asnapshot, atry, nil)
+
+      assert_in_delta(0.25, score_data[:score])
+      assert_equal({ extra.id.to_s => nil }, score_data[:extra_scores])
+      assert_in_delta(0.5, snapshot_query.reload.score)
+    end
+
     it 'passes doc fields and highest-first best docs to the scorer' do
       snapshot_query.query.ratings.destroy_all
       snapshot_query.query.ratings.create!(doc_id: 'low', rating: 1)

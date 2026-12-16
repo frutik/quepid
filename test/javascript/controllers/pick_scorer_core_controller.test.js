@@ -26,11 +26,15 @@ function buildModalController(overrides = {}) {
       customList: document.createElement("ul"),
       customEmpty: document.createElement("p"),
       createButton: document.createElement("button"),
-      submitButton: document.createElement("button")
+      submitButton: document.createElement("button"),
+      extrasList: document.createElement("div"),
+      extraSelect: document.createElement("select")
     },
     values: {
       scorersUrl: "/modal_catalogs/scorers",
       caseScorerUrlTemplate: "/api/cases/__CASE_ID__/scorers/__SCORER_ID__",
+      caseExtrasUrlTemplate: "/api/cases/__CASE_ID__/scorers/extras",
+      maxExtraScorers: 2,
       communalScorersOnly: false
     }
   })
@@ -38,7 +42,7 @@ function buildModalController(overrides = {}) {
   controller.element.appendChild(controller.communalListTarget)
   controller.element.appendChild(controller.customListTarget)
 
-  Object.assign(controller, overrides)
+  Object.assign(controller, { extraScorerIds: new Set() }, overrides)
   Object.defineProperty(controller, "itemTargets", {
     get: () => [...controller.element.querySelectorAll('[data-pick-scorer-core-target~="item"]')]
   })
@@ -349,11 +353,16 @@ describe("PickScorerCoreController", () => {
         ok: true,
         json: () => Promise.resolve({})
       })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ extras: [{ scorer_id: 2, name: "nDCG@10" }] })
+      })
 
     const controller = buildModalController()
     const trigger = document.createElement("a")
     trigger.dataset.pickScorerCoreIdValue = "5"
     trigger.dataset.pickScorerCoreCurrentScorerIdValue = "1"
+    trigger.dataset.pickScorerCoreCurrentExtraScorerIdsValue = "[2]"
     await controller.openFor(trigger)
 
     const events = []
@@ -361,12 +370,57 @@ describe("PickScorerCoreController", () => {
 
     await controller.submit({ preventDefault() {} })
 
-    expect(apiFetch).toHaveBeenLastCalledWith(
+    expect(apiFetch).toHaveBeenNthCalledWith(
+      2,
       "/api/cases/5/scorers/1",
       expect.objectContaining({ method: "PUT" })
+    )
+    expect(apiFetch).toHaveBeenLastCalledWith(
+      "/api/cases/5/scorers/extras",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ scorer_ids: [2] }) })
     )
     expect(events).toHaveLength(1)
     expect(events[0].detail.caseId).toBe(5)
     expect(events[0].detail.scorer.scorer_id).toBe(1)
+    expect(events[0].detail.extras).toEqual([{ scorer_id: 2, name: "nDCG@10" }])
+  })
+
+  it("adds and removes extras, never offers the case scorer, and stops at the maximum", async () => {
+    const controller = buildModalController()
+    await openWithCatalog(
+      controller,
+      {
+        communal_scorers: [
+          { scorer_id: 1, name: "nDCG@10" },
+          { scorer_id: 2, name: "AP@10" },
+          { scorer_id: 3, name: "RR@10" },
+          { scorer_id: 4, name: "P@10" }
+        ]
+      },
+      "1"
+    )
+    const optionIds = () =>
+      [...controller.extraSelectTarget.options].map((option) => option.value).filter(Boolean)
+    const chips = () => [...controller.extrasListTarget.children].map((chip) => chip.textContent)
+    const add = (id) => {
+      controller.extraSelectTarget.value = String(id)
+      controller.addExtra({ target: controller.extraSelectTarget })
+    }
+
+    expect(optionIds()).toEqual(["2", "3", "4"])
+
+    add(2)
+    add(3)
+    expect(chips()).toEqual(["AP@10", "RR@10"])
+    expect(optionIds()).toEqual(["4"])
+    expect(controller.extraSelectTarget.disabled).toBe(true)
+
+    controller.removeExtra({ params: { scorerId: 3 } })
+    expect(chips()).toEqual(["AP@10"])
+    expect(controller.extraSelectTarget.disabled).toBe(false)
+
+    controller.selectScorer({ params: { scorerId: 2 } })
+    expect(chips()).toEqual([])
+    expect(optionIds()).toEqual(["1", "3", "4"])
   })
 })

@@ -86,7 +86,7 @@ export function createLiveQueryEventsRuntime({
     const detail = event.detail || {}
     if (!isSameId(detail.caseId, getCaseNo()) || !detail.scorer) return
     schedule(() =>
-      Promise.resolve(setScorer(detail.scorer))
+      Promise.resolve(setScorer(detail.scorer, detail.extras))
         .then(updateScores)
         .catch((error) => onError("Could not apply the selected scorer", error))
     )

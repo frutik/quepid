@@ -56,6 +56,71 @@ module Api
         end
       end
 
+      describe 'Extra scorers' do
+        let(:acase)    { cases(:shared_case) }
+        let(:extra)    { scorers(:communal_scorer) }
+        let(:another)  { scorers(:valid) }
+
+        before { login_user acase.owner }
+
+        test 'sets the extra scorers and lists them with the case scorers' do
+          put :update_extras, params: { case_id: acase.id, scorer_ids: [ extra.id ] }, as: :json
+
+          assert_response :ok
+          assert_equal [ extra.id ], response.parsed_body['extras'].pluck('scorer_id')
+          assert_equal [ extra ], acase.reload.extra_scorers
+
+          get :index, params: { case_id: acase.id }
+
+          assert_equal [ extra.id ], response.parsed_body['extras'].pluck('scorer_id')
+        end
+
+        test 'clears the extra scorers with an empty list' do
+          acase.extra_scorers << extra
+
+          put :update_extras, params: { case_id: acase.id, scorer_ids: [] }, as: :json
+
+          assert_response :ok
+          assert_empty acase.reload.extra_scorers
+        end
+
+        test 'refuses the primary scorer as an extra' do
+          put :update_extras, params: { case_id: acase.id, scorer_ids: [ acase.scorer_id ] }, as: :json
+
+          assert_response :bad_request
+          assert_empty acase.reload.extra_scorers
+        end
+
+        test 'refuses more than the maximum number of extras' do
+          scorers = Array.new(Case::MAX_EXTRA_SCORERS + 1) do |i|
+            Scorer.create!(name: "extra #{i}", code: 'setScore(1)', scale: [ 0, 1 ], communal: true)
+          end
+
+          put :update_extras, params: { case_id: acase.id, scorer_ids: scorers.map(&:id) }, as: :json
+
+          assert_response :bad_request
+          assert_empty acase.reload.extra_scorers
+        end
+
+        test 'refuses a scorer the user cannot use' do
+          hidden = Scorer.create!(name: 'hidden', code: 'setScore(1)', scale: [ 0, 1 ], owner: users(:random_1))
+
+          put :update_extras, params: { case_id: acase.id, scorer_ids: [ hidden.id ] }, as: :json
+
+          assert_response :bad_request
+          assert_empty acase.reload.extra_scorers
+        end
+
+        test 'drops a scorer from the extras when it becomes the case scorer' do
+          acase.extra_scorers << extra
+
+          put :update, params: { case_id: acase.id, id: extra.id }
+
+          assert_response :ok
+          assert_empty acase.reload.extra_scorers
+        end
+      end
+
       describe 'Updates case scorer' do
         let(:acase)   { cases(:shared_case) }
         let(:scorer)  { scorers(:valid) }

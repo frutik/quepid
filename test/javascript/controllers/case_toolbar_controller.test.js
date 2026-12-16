@@ -127,6 +127,21 @@ describe("CaseToolbarController", () => {
       expect(frame.src).toBe("/case/7/header/try/2")
     })
 
+    it("records the new scorer and extras on the picker button for its next opening", () => {
+      const trigger = document.createElement("button")
+      trigger.dataset.pickScorerCoreCurrentScorerIdValue = "1"
+      trigger.dataset.pickScorerCoreCurrentExtraScorerIdsValue = "[5]"
+      controller.element.append(trigger)
+
+      CaseToolbarController.prototype.handleScorerSelected.call(controller, {
+        detail: { scorer: { scorer_id: 2, name: "AP@10" }, extras: [{ scorer_id: 6 }] }
+      })
+
+      expect(trigger.dataset.pickScorerCoreCurrentScorerIdValue).toBe("2")
+      expect(trigger.dataset.pickScorerCoreCurrentScorerNameValue).toBe("AP@10")
+      expect(trigger.dataset.pickScorerCoreCurrentExtraScorerIdsValue).toBe("[6]")
+    })
+
     it("does nothing when no refetch url was rendered", () => {
       buildFrame()
       controller.hasHeaderUrlValue = false

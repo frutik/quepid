@@ -136,13 +136,13 @@ describe("live query events runtime", () => {
 
     eventTarget.dispatchEvent(
       new CustomEvent("pick-scorer:selected", {
-        detail: { caseId: 7, scorer: { id: 3 } }
+        detail: { caseId: 7, scorer: { id: 3 }, extras: [{ id: 4 }] }
       })
     )
     await Promise.resolve()
 
     expect(schedule).toHaveBeenCalledOnce()
-    expect(setScorer).toHaveBeenCalledWith({ id: 3 })
+    expect(setScorer).toHaveBeenCalledWith({ id: 3 }, [{ id: 4 }])
     expect(scoreAll).toHaveBeenCalledOnce()
   })
 

@@ -33,9 +33,9 @@
     data-case-header-try-no="<%= a_try&.try_number %>"
     data-case-header-try-name="<%= a_try&.name %>"
   >
-    <h1 class="fs-1 fw-normal lh-sm mb-3">
+    <h1 class="fs-1 fw-normal lh-sm mb-1">
+      <% if kase.nightly? || kase.public? || kase.archived? %>
       <small class="d-block fw-normal text-muted">
-        Current case
         <% if kase.nightly? %>
           <i
             class="bi bi-repeat"
@@ -48,6 +48,7 @@
         <% if kase.public? %><span>PUBLIC</span><% end %>
         <% if kase.archived? %><span>ARCHIVED</span><% end %>
       </small>
+      <% end %>
 
       <span data-action="dblclick->case-rename#editCase">
         <span data-case-rename-target="caseDisplay">

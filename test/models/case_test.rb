@@ -172,11 +172,37 @@ class CaseTest < ActiveSupport::TestCase
     end
   end
 
+  describe 'replace_extra_scorers' do
+    let(:the_case) { cases(:random_case) }
+
+    it 'replaces the list and ignores repeats' do
+      extra = scorers(:communal_scorer)
+
+      the_case.replace_extra_scorers!([ extra, extra ])
+      assert_equal [ extra ], the_case.reload.extra_scorers
+    end
+
+    it 'refuses the primary scorer and leaves the list as it was' do
+      assert_raises(ActiveRecord::RecordInvalid) { the_case.replace_extra_scorers!([ the_case.scorer ]) }
+      assert_includes the_case.errors[:extra_scorers], 'cannot include the primary scorer'
+      assert_empty the_case.reload.extra_scorers
+    end
+  end
+
   describe 'clone' do
     let(:user)        { users(:random) }
     let(:the_case)    { cases(:random_case) }
     let(:the_try)     { the_case.tries.latest }
     let(:cloned_case) { Case.new(case_name: 'Cloned Case') }
+
+    it 'keeps the extra scorers' do
+      extra = scorers(:communal_scorer)
+      the_case.extra_scorers << extra
+
+      cloned_case.clone_case the_case, user, try: the_try
+
+      assert_equal [ extra ], cloned_case.reload.extra_scorers
+    end
 
     describe 'when only cloning a try' do
       it 'creates a new case' do

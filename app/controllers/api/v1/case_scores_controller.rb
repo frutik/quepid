@@ -92,7 +92,8 @@ module Api
           :all_rated,
           :try_number,
           :try_id,
-          queries: [ :text, :score, :maxScore, :numFound ]
+          queries:      [ :text, :score, :maxScore, :numFound ],
+          extra_scores: {}
         )
       end
       # rubocop:enable Rails/StrongParametersExpect

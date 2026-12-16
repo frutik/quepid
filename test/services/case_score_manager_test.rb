@@ -181,6 +181,33 @@ class CaseScoreManagerTest < ActiveSupport::TestCase
         end
       end
 
+      test 'stores extra scores and updates them with the score in place' do
+        the_case.scores.update_all user_id: user.id, try_id: the_try.id, scorer_id: the_case.scorer.id,
+                                   updated_at: 1.minute.ago
+        score_data[:scorer_id] = the_case.scorer.id
+        score_data[:extra_scores] = { '7' => 0.5 }
+
+        assert_no_difference 'the_case.scores.count' do
+          assert_equal({ '7' => 0.5 }, service.update(score_data).reload.extra_scores)
+        end
+      end
+
+      test 'does not ignore a repeat whose extra scores changed' do
+        the_case.scores.update_all user_id: user.id, try_id: the_try.id, scorer_id: the_case.scorer.id,
+                                   score: 42, queries: {}, extra_scores: { '7' => 0.5 },
+                                   updated_at: 6.minutes.ago
+        score_data[:scorer_id] = the_case.scorer.id
+        score_data[:extra_scores] = { '7' => 0.9 }
+
+        assert_difference 'the_case.scores.count', 1 do
+          assert_equal({ '7' => 0.9 }, service.update(score_data).reload.extra_scores)
+        end
+
+        assert_no_difference 'the_case.scores.count' do
+          service.update score_data
+        end
+      end
+
       test 'never updates a recent scoreless row from a failed run in place' do
         the_case.scores.update_all user_id: user.id, try_id: the_try.id, scorer_id: the_case.scorer.id,
                                    score: nil, updated_at: 1.minute.ago

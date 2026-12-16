@@ -115,8 +115,15 @@ export default class extends Controller {
     const tryNumber = this.tryNumberValue
     if (!Number.isInteger(tryNumber) || tryNumber <= 0) return
 
+    const extraScores = Object.fromEntries(
+      Object.entries(scoreInfo.extras || {})
+        .filter(([, extra]) => typeof extra.score === "number" && Number.isFinite(extra.score))
+        .map(([scorerId, extra]) => [scorerId, extra.score])
+    )
+
     const scoreData = {
       score: scoreInfo.score,
+      ...(Object.keys(extraScores).length > 0 && { extra_scores: extraScores }),
       all_rated: scoreInfo.allRated,
       try_number: tryNumber,
       queries: Object.fromEntries(

@@ -293,6 +293,7 @@ Rails.application.routes.draw do
         end
 
         # Case Scorers
+        put 'scorers/extras' => 'case_scorers#update_extras', as: :scorers_extras
         resources :scorers, only: [ :index, :update ], controller: :case_scorers
         post 'embedders/vectorize' => 'case_embedders#vectorize', as: :embedders_vectorize
         resources :embedders, only: [ :index, :update ], controller: :case_embedders

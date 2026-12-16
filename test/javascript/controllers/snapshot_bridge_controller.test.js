@@ -110,7 +110,7 @@ describe("SnapshotBridgeController", () => {
         registry: testCapabilities?.snapshotRegistry
       })
     )
-    expect(testStores.diff.enable).toHaveBeenCalledWith(["7"])
+    expect(testStores.diff.enable).toHaveBeenCalledWith(["7"], { includeNow: true })
     expect(services.queries.refreshAllDiffs).toHaveBeenCalledOnce()
   })
 

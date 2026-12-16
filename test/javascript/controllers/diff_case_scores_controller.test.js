@@ -39,7 +39,7 @@ describe("DiffCaseScoresController", () => {
     expect(element.querySelectorAll(".scorable-score")[1].textContent).toBe("--")
   })
 
-  it("keeps existing score elements as direct siblings", () => {
+  it("keeps existing score elements first, then one group per snapshot", () => {
     const primary = document.createElement("div")
     primary.className = "case-score"
     element.append(primary)
@@ -52,8 +52,60 @@ describe("DiffCaseScoresController", () => {
     controller.connect()
 
     expect(element.children[0]).toBe(primary)
-    expect(element.children[1].classList.contains("case-score")).toBe(true)
     expect(element.children[1].dataset.diffCaseScoresGenerated).toBe("true")
+    expect(element.children[1].querySelector(".case-score.diff-score")).not.toBeNull()
+  })
+
+  it("heads each snapshot group with its id and labels each badge with its scorer", () => {
+    store.setCaseDiffs([
+      {
+        name: "(12/15/2026) Fetch",
+        snapshotId: 116,
+        time: "2026-12-15T16:47:00Z",
+        score: {
+          score: 0.06,
+          scorerName: "AP@10",
+          extras: { 5: { name: "nDCG@10", score: 0.16, maxScore: 1 } }
+        }
+      }
+    ])
+    const controller = buildControllerFixture(DiffCaseScoresController, { element })
+    controller.connect()
+
+    const group = element.querySelector("[data-diff-case-scores-generated]")
+    expect(group.querySelector(".case-score-group-heading").textContent).toBe("#116 · 12/15/26")
+    expect(
+      [...group.querySelectorAll(".query-score-label")].map((label) => label.textContent)
+    ).toEqual(["AP@10", "nDCG@10"])
+  })
+
+  it("leads with a Current group of the case's own scores when the comparison includes it", () => {
+    const primary = document.createElement("span")
+    primary.dataset.qscoreCaseTarget = "label"
+    primary.textContent = "AP@10"
+    element.append(primary)
+    const scoring = new EventTarget()
+    scoring.caseScore = {
+      score: 0.06,
+      maxScore: 1,
+      extras: { 5: { name: "nDCG@10", score: 0.17, maxScore: 1 } }
+    }
+    let includeNow = true
+    testStores = { documents: store, scoring, diff: { includeNow: () => includeNow } }
+    store.setCaseDiffs([{ name: "Baseline", snapshotId: 116, score: { score: 0.05 } }])
+    const controller = buildControllerFixture(DiffCaseScoresController, { element })
+    controller.connect()
+
+    const headings = () =>
+      [...element.querySelectorAll(".case-score-group-heading")].map((h) => h.textContent)
+    expect(headings()).toEqual(["Current", "#116"])
+    expect(element.querySelector(".case-score-group").textContent).toBe(
+      "Current0.06AP@100.17nDCG@10"
+    )
+
+    includeNow = false
+    controller.render()
+    expect(headings()).toEqual(["#116"])
   })
 
   it("removes the badges when comparisons are cleared", () => {

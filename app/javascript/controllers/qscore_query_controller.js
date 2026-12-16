@@ -1,6 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 import { subscribeToStore } from "utils/store_subscription"
-import { formatScore, scoreToColor, renderScoreState } from "utils/scoring"
+import {
+  renderExtraBadges,
+  renderScoreLabel,
+  formatScore,
+  scoreToColor,
+  renderScoreState
+} from "utils/scoring"
 import { getCoreStores } from "utils/core_store_access"
 
 /**
@@ -37,6 +43,8 @@ export default class extends Controller {
 
   disconnect() {
     this.unsubscribeStore?.()
+    this.extraBadges?.forEach((badge) => badge.remove())
+    this.extraBadges = []
   }
 
   queryIdValueChanged() {
@@ -51,5 +59,7 @@ export default class extends Controller {
     this.element.style.backgroundColor = scoreToColor(score, maxScore)
     this.valueTarget.textContent = formatScore(score)
     renderScoreState(this.element, score)
+    renderScoreLabel(this.element, queryScore?.scorerName)
+    this.extraBadges = renderExtraBadges(this.element, this.extraBadges, queryScore?.extras)
   }
 }
