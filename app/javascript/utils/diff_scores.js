@@ -1,4 +1,12 @@
-import { scoreToColor } from "utils/scoring"
+import { averageScore, scoreToColor } from "utils/scoring"
+import { formatShortDate } from "utils/date_format"
+
+/** A snapshot column's short label, "#116 · 12/15/26": snapshot names repeat, ids do not. */
+export function snapshotColumnLabel({ snapshotId, time, name } = {}) {
+  if (snapshotId == null) return name || "Snapshot"
+  const date = formatShortDate(time)
+  return date ? `#${snapshotId} · ${date}` : `#${snapshotId}`
+}
 
 /**
  * Build the plain case-level read model used by the Stimulus diff-score header.
@@ -14,6 +22,8 @@ export function buildCaseDiffScores(queries, maxScore = 1) {
     let totalScore = 0
     let validScores = 0
     let allRated = true
+    let scorerName
+    const extraScores = {}
 
     queryList.forEach((query) => {
       const searcher = query?.diffs?.getSearcher?.(searcherIndex)
@@ -25,6 +35,11 @@ export function buildCaseDiffScores(queries, maxScore = 1) {
         validScores += 1
       }
       if (!scoreInfo.allRated) allRated = false
+      scorerName ||= scoreInfo.scorerName
+      Object.entries(scoreInfo.extras || {}).forEach(([scorerId, extra]) => {
+        extraScores[scorerId] ||= { name: extra.name, maxScore: extra.maxScore, scores: [] }
+        extraScores[scorerId].scores.push(extra.score)
+      })
     })
 
     const score = validScores > 0 ? totalScore / validScores : "--"
@@ -33,11 +48,24 @@ export function buildCaseDiffScores(queries, maxScore = 1) {
     return {
       name: templateSearcher.name(),
       version: templateSearcher.version(),
+      ...(templateSearcher.snapshot && {
+        snapshotId: templateSearcher.snapshot.id,
+        time: templateSearcher.snapshot.time
+      }),
       score: {
         score,
         maxScore: effectiveMaxScore,
         allRated,
-        backgroundColor: scoreToColor(score, effectiveMaxScore)
+        backgroundColor: scoreToColor(score, effectiveMaxScore),
+        ...(Object.keys(extraScores).length > 0 && {
+          scorerName,
+          extras: Object.fromEntries(
+            Object.entries(extraScores).map(([scorerId, { name, maxScore, scores }]) => [
+              scorerId,
+              { name, maxScore, score: averageScore(scores) }
+            ])
+          )
+        })
       }
     }
   })

@@ -33,6 +33,10 @@
 #
 
 class Case < ApplicationRecord
+  # At most three scorers per case, the primary included: every rating change
+  # rescores each query with every scorer in the browser.
+  MAX_EXTRA_SCORERS = 2
+
   # Associations
   # too late now!
   # rubocop:disable-next Rails/HasAndBelongsToMany
@@ -40,6 +44,11 @@ class Case < ApplicationRecord
                           join_table: 'teams_cases'
 
   belongs_to :scorer, optional: true
+
+  # Scorers that score the case next to its primary scorer; the primary keeps driving
+  # the score colours, the history and every "latest score".
+  has_many :case_extra_scorers, dependent: :delete_all
+  has_many :extra_scorers, through: :case_extra_scorers, source: :scorer
 
   # Turns each query's text into a vector (stored in the query's options as
   # query_vec). Optional, and set per case only -- books have none.
@@ -184,6 +193,7 @@ class Case < ApplicationRecord
       end
 
       self.scorer = original_case.scorer
+      self.extra_scorers = original_case.extra_scorers
       # Only an embedder the cloning user can see: otherwise the clone would spend
       # an API key that was never shared with them.
       self.embedder = original_case.embedder if user.embedders_involved_with.exists?(id: original_case.embedder_id)
@@ -193,6 +203,17 @@ class Case < ApplicationRecord
   end
 
   # rubocop:enable Metrics/ParameterLists
+
+  # Assigning a has_many :through on a saved case writes at once, so check first.
+  def replace_extra_scorers! scorers
+    scorers = scorers.to_a.uniq
+    errors.add(:extra_scorers, "can be at most #{MAX_EXTRA_SCORERS}") if scorers.size > MAX_EXTRA_SCORERS
+    errors.add(:extra_scorers, 'cannot include the primary scorer') if scorers.any? { |s| s.id == scorer_id }
+    raise ActiveRecord::RecordInvalid, self if errors.any?
+
+    self.extra_scorers = scorers
+  end
+
   def mark_archived
     self.archived = true
   end

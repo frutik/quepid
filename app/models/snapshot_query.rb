@@ -7,6 +7,7 @@
 #  id                :integer          not null, primary key
 #  all_rated         :boolean
 #  error             :text(65535)
+#  extra_scores      :text(65535)
 #  number_of_results :integer
 #  response_status   :integer
 #  score             :float(24)
@@ -31,4 +32,7 @@ class SnapshotQuery < ApplicationRecord
   has_many    :snapshot_docs, -> { order(position: :asc) },
               dependent:  :delete_all,
               inverse_of: :snapshot_query
+
+  # Scores from the case's extra scorers, keyed by scorer id.
+  serialize :extra_scores, coder: JSON
 end

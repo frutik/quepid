@@ -34,8 +34,13 @@ export class CaseScoreStore extends EventTarget {
    * Replaces all query scores atomically and fires one
    * "change" event followed by "scoring-complete".
    */
-  setLatestScoreInfo({ allRated, score, queries }) {
-    this._caseScore = { score, allRated, maxScore: averageMaxScore(queries ?? {}) }
+  setLatestScoreInfo({ allRated, score, queries, extras }) {
+    this._caseScore = {
+      score,
+      allRated,
+      maxScore: averageMaxScore(queries ?? {}),
+      ...(extras && { extras })
+    }
     this._queryScores = new Map(Object.entries(queries ?? {}))
     this.dispatchEvent(new CustomEvent("change", { detail: this.snapshot() }))
     this.dispatchEvent(new CustomEvent("scoring-complete", { detail: this.snapshot() }))

@@ -348,3 +348,24 @@ Navigation is covered by 4.17b; missing cases, tries and routes by 4.17c.
 - **Edge cases:**
   - [ ] Open the pane at a narrow window width — the query list must remain usable (see Part 16.2).
   - [ ] Open/close the pane rapidly several times; confirm no duplicate event handling (one toggle per click).
+
+### 4.25 Extra scorers next to the case scorer
+
+The pick-scorer-core modal also sets up to two extra scorers (three per case in all) (`PUT api/cases/:id/scorers/extras`). The case scorer still drives every "latest score"; each extra gets its own header badge (no graph; the graph stays the case scorer's) next to the case scorer's widget, with an × that removes it, is scored live and is saved with the same case score row.
+
+- [ ] **Steps:**
+  1. With nDCG@10 as the case scorer, click **Select scorer**, pick AP@10 in **Also show** (Add scorer…) and click **Select Scorer**.
+  2. Change a rating on one query.
+  3. Hover a query's score badge.
+  4. Reload the case.
+- **Expected:** The case title sits above the score widgets; the header shows the nDCG@10 widget (graph and badge) and an AP@10 badge without a graph, each colored against its own scale; both change after the rating change; each query row shows a smaller AP@10 badge with that query's AP@10 score next to its main badge; after reload AP@10 is still a chip under **Also show** and still in the header.
+- **Edge cases:**
+  - [ ] The case scorer is never offered under Add scorer…; picking an extra as the case scorer removes its chip.
+  - [ ] With two extras the dropdown shows "Maximum reached" and is disabled; removing a chip enables it again.
+  - [ ] Remove every chip and save: the header shows only the case scorer, without a reload.
+  - [ ] Hover the AP@10 badge and click its ×: the badge and the per-query AP@10 badges go without a reload, and reopening **Select scorer** shows no AP@10 chip.
+  - [ ] **Compare snapshots** with **Current** ticked and two snapshots: the header shows a "Current" group then one group per snapshot, headed "#id · date"; over the query rows, "Current" heads the current badges (case scorer and extras) and each snapshot column has its own "#id · date" heading.
+  - [ ] Untick **Current** with one snapshot: the dialog asks for at least two. With two snapshots: the rows show only the two snapshot columns, under their headings.
+  - [ ] **Clear Comparison View**: the headings go and the header shows the case's own widgets again.
+  - [ ] With a snapshot compared, each snapshot's badge shows its AP@10 line too.
+  - [ ] A background run (Run case evaluation) stores the AP@10 average on the case score and each snapshot query's AP@10 score.

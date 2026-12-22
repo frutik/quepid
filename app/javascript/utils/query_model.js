@@ -6,6 +6,7 @@ export function createQueryModel({
   query,
   ratingsStore,
   getDefaultScorer,
+  getExtraScorers = () => [],
   scoreQuery,
   getFieldSpec,
   getQueryState,
@@ -41,6 +42,7 @@ export function createQueryModel({
         docs: otherDocs,
         ratingsStore,
         scorer: this.effectiveScorer(),
+        extraScorers: getExtraScorers(),
         depthOfRating: query.depthOfRating
       })
     },

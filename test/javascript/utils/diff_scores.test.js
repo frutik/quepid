@@ -19,6 +19,23 @@ function query(searchers) {
 }
 
 describe("buildCaseDiffScores", () => {
+  it("averages each extra scorer per snapshot", () => {
+    const withExtra = (score, extraScore) =>
+      searcher("Baseline", 3, {
+        score,
+        allRated: true,
+        extras: { 8: { score: extraScore, name: "AP@10", maxScore: 1 } }
+      })
+
+    const [baseline] = buildCaseDiffScores([
+      query([withExtra(1, 0.2)]),
+      query([withExtra(0.5, 0.6)])
+    ])
+
+    expect(baseline.score.extras[8]).toMatchObject({ name: "AP@10", maxScore: 1 })
+    expect(baseline.score.extras[8].score).toBeCloseTo(0.4)
+  })
+
   it("averages each snapshot position and preserves metadata", () => {
     const baseline = searcher("Baseline", 3, { score: 0.5, allRated: true })
     const tuned = searcher("Tuned", 4, { score: 1, allRated: false })

@@ -8,7 +8,8 @@ import { getQuepidRootUrl } from "utils/quepid_root"
 /**
  * Pick-scorer modal for the core case toolbar. Lists communal (+ custom, when
  * allowed) Rails-rendered scorer rows, saves via
- * `PUT api/cases/:id/scorers/:scorerId`, then dispatches
+ * `PUT api/cases/:id/scorers/:scorerId` and the ticked extra scorers via
+ * `PUT api/cases/:id/scorers/extras`, then dispatches
  * `pick-scorer:selected` so the live-query scorer can rescore
  * live queries until the live-query-state migration owns that path.
  *
@@ -18,6 +19,8 @@ import { getQuepidRootUrl } from "utils/quepid_root"
 export default class extends CoreModalControllerBase {
   static targets = [
     "item",
+    "extrasList",
+    "extraSelect",
     "title",
     "alert",
     "warning",
@@ -33,6 +36,8 @@ export default class extends CoreModalControllerBase {
   static values = {
     scorersUrl: String,
     caseScorerUrlTemplate: String,
+    caseExtrasUrlTemplate: String,
+    maxExtraScorers: Number,
     communalScorersOnly: Boolean
   }
 
@@ -49,6 +54,9 @@ export default class extends CoreModalControllerBase {
     const parsedScorerId = currentScorerId ? Number(currentScorerId) : NaN
     this.initialScorerId = Number.isFinite(parsedScorerId) ? parsedScorerId : null
     this.initialScorerName = currentScorerName || ""
+    this.extraScorerIds = new Set(
+      JSON.parse(this.triggerValue(btn, "currentExtraScorerIds") || "[]").map(Number)
+    )
     this.userScorers = []
     this.communalScorers = []
 
@@ -61,6 +69,7 @@ export default class extends CoreModalControllerBase {
     const scorerId = Number(event.params.scorerId)
     const pool = this.userScorers.concat(this.communalScorers)
     this.selectedScorer = pool.find((s) => Number(s.scorer_id) === scorerId) || null
+    this.extraScorerIds.delete(scorerId)
     this._refreshListActive()
     this._refreshWarning()
     // Picking a real scorer must re-enable submit even when the modal opened
@@ -69,6 +78,17 @@ export default class extends CoreModalControllerBase {
     // that's still in flight, so this only recomputes from _isSubmitting
     // rather than assuming "not submitting".
     this._refreshSubmitEnabled()
+  }
+
+  addExtra(event) {
+    const scorerId = Number(event.target.value)
+    if (scorerId) this.extraScorerIds.add(scorerId)
+    this._refreshExtras()
+  }
+
+  removeExtra(event) {
+    this.extraScorerIds.delete(Number(event.params.scorerId))
+    this._refreshExtras()
   }
 
   gotoScorers(event) {
@@ -94,10 +114,12 @@ export default class extends CoreModalControllerBase {
         .replaceAll("__CASE_ID__", caseId)
         .replaceAll("__SCORER_ID__", String(scorerId))
       await putJson(url, {})
+      const extrasUrl = this.caseExtrasUrlTemplateValue.replaceAll("__CASE_ID__", caseId)
+      const { extras } = await putJson(extrasUrl, { scorer_ids: [...this.extraScorerIds] })
 
       document.dispatchEvent(
         new CustomEvent(CORE_EVENTS.PICK_SCORER_SELECTED, {
-          detail: { caseId: Number(caseId), scorer: selectedScorer }
+          detail: { caseId: Number(caseId), scorer: selectedScorer, extras }
         })
       )
 
@@ -175,6 +197,50 @@ export default class extends CoreModalControllerBase {
       const id = Number(li.dataset.pickScorerCoreScorerIdParam)
       li.classList.toggle("active", selectedId != null && id === selectedId)
     })
+    this._refreshExtras()
+  }
+
+  // The extras as removable chips, and the other scorers as options to add; the
+  // case's scorer is never also an extra.
+  _refreshExtras() {
+    if (!this.hasExtrasListTarget || !this.hasExtraSelectTarget) return
+
+    const pool = this.communalScorers.concat(this.userScorers)
+    const nameOf = (id) => pool.find((s) => Number(s.scorer_id) === id)?.name || `Scorer #${id}`
+    const selectedId = this.selectedScorer ? Number(this.selectedScorer.scorer_id) : null
+
+    this.extrasListTarget.replaceChildren(
+      ...[...this.extraScorerIds].map((id) => this._extraChip(id, nameOf(id)))
+    )
+
+    const full = this.extraScorerIds.size >= (this.maxExtraScorersValue || Infinity)
+    const option = (text, value) =>
+      Object.assign(document.createElement("option"), { text, value: String(value) })
+    const placeholder = option(full ? "Maximum reached" : "Add scorer…", "")
+    const options = pool
+      .filter(
+        (s) => Number(s.scorer_id) !== selectedId && !this.extraScorerIds.has(Number(s.scorer_id))
+      )
+      .map((s) => option(s.name, s.scorer_id))
+    this.extraSelectTarget.replaceChildren(placeholder, ...options)
+    this.extraSelectTarget.value = ""
+    this.extraSelectTarget.disabled = full
+  }
+
+  _extraChip(id, name) {
+    const chip = document.createElement("span")
+    chip.className = "badge rounded-pill text-bg-light border d-inline-flex align-items-center"
+    chip.textContent = name
+
+    const remove = document.createElement("button")
+    remove.type = "button"
+    remove.className = "btn-close ms-2"
+    remove.setAttribute("aria-label", `Remove ${name}`)
+    remove.dataset.action = "click->pick-scorer-core#removeExtra"
+    remove.dataset.pickScorerCoreScorerIdParam = id
+
+    chip.append(remove)
+    return chip
   }
 
   _refreshWarning() {

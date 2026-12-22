@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_120000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_bin", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -216,6 +216,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.index ["user_id"], name: "index_books_ai_judges_on_user_id"
   end
 
+  create_table "case_extra_scorers", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.integer "case_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "scorer_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["case_id", "scorer_id"], name: "index_case_extra_scorers_on_case_id_and_scorer_id", unique: true
+    t.index ["scorer_id"], name: "index_case_extra_scorers_on_scorer_id"
+  end
+
   create_table "case_metadata", id: :integer, charset: "latin1", force: :cascade do |t|
     t.integer "case_id", null: false
     t.datetime "last_viewed_at", precision: nil
@@ -230,6 +239,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.integer "annotation_id"
     t.integer "case_id"
     t.datetime "created_at", precision: nil
+    t.text "extra_scores"
     t.binary "queries", size: :medium
     t.float "score"
     t.bigint "scorer_id"
@@ -649,6 +659,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   create_table "snapshot_queries", id: :integer, charset: "latin1", force: :cascade do |t|
     t.boolean "all_rated"
     t.text "error"
+    t.text "extra_scores"
     t.integer "number_of_results"
     t.integer "query_id"
     t.integer "response_status"
@@ -926,6 +937,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   add_foreign_key "annotations", "users"
   add_foreign_key "book_metadata", "books"
   add_foreign_key "books_ai_judges", "books"
+  add_foreign_key "case_extra_scorers", "cases"
+  add_foreign_key "case_extra_scorers", "scorers"
   add_foreign_key "case_metadata", "cases", name: "case_metadata_ibfk_1"
   add_foreign_key "case_metadata", "users", name: "case_metadata_ibfk_2"
   add_foreign_key "case_scores", "annotations"

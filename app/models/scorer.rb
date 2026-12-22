@@ -33,6 +33,7 @@ class Scorer < ApplicationRecord
              dependent: :nullify
 
   has_many :scores, dependent: :nullify
+  has_many :case_extra_scorers, dependent: :delete_all
 
   # too late now!
   # rubocop:disable-next Rails/HasAndBelongsToMany

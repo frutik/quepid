@@ -203,6 +203,7 @@ export function createLiveQueryRuntimeOwner({
         query,
         ratingsStore,
         getDefaultScorer: () => domain.scorer.getDefault(),
+        getExtraScorers: () => domain.scorer.getExtras(),
         scoreQuery,
         getFieldSpec,
         getQueryState,
@@ -275,7 +276,11 @@ export function createLiveQueryRuntimeOwner({
         query.setDirty()
         return searchAndScore(query)
       }),
-    setScorer: (scorerData) => domain.scorer.select(scorerData),
+    setScorer: (scorerData, extrasData) =>
+      Promise.all([
+        domain.scorer.select(scorerData),
+        extrasData && domain.scorer.selectExtras(extrasData)
+      ]),
     reloadQueries: liveQueryLifecycleRuntime.refreshQueries,
     configureBook: ({ bookId, autoPopulate }) => {
       bookSyncRuntime.configure({ caseId: getCaseNo(), bookId, autoPopulate })

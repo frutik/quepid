@@ -3,6 +3,10 @@
   --qscore-spacing-md: 10px;
   --qscore-spacing-lg: 15px;
   --qscore-spacing-xl: 20px;
+
+  /* Query-row badge groups: badges in a group (a scorer and its extras), and between groups. */
+  --qscore-badge-gap: 4px;
+  --qscore-group-gap: 16px;
   --qscore-border-radius: 5px;
   --qscore-border-width: 1px;
   --qscore-border-width-thick: 2px;
@@ -21,11 +25,11 @@
 .case-score {
   display: block;
   padding: 0;
-  margin: var(--qscore-spacing-xl) 0 calc(-1 * var(--qscore-spacing-md)) 0;
+  margin: 0;
 }
 
 .case-score:last-child {
-  margin: var(--qscore-spacing-xl) var(--qscore-spacing-lg) calc(-1 * var(--qscore-spacing-md)) 0;
+  margin: 0 var(--qscore-spacing-lg) 0 0;
 }
 
 .query-score-label {
@@ -54,8 +58,8 @@
   align-self: stretch;
   flex-shrink: 0;
   width: 90px;
-  margin: calc(-1 * var(--qscore-spacing-md)) var(--qscore-spacing-lg)
-    calc(-1 * var(--qscore-spacing-md)) calc(-1 * var(--qscore-spacing-xl));
+  margin: calc(-1 * var(--qscore-spacing-md)) 0 calc(-1 * var(--qscore-spacing-md))
+    calc(-1 * var(--qscore-spacing-xl));
   padding: var(--qscore-spacing-md) 0;
   color: #fff;
   font-family: Aller, sans-serif;
@@ -67,14 +71,46 @@
   border-bottom-left-radius: var(--qscore-border-radius);
 }
 
-/* Per-query diff badge: a .qscore-query-badge (so it sits beside the primary badge) that butts
-   against its neighbor on the left and is rounded on the right. */
-.qscore-query-badge.diff-score {
-  margin: calc(-1 * var(--qscore-spacing-md)) var(--qscore-spacing-xl)
-    calc(-1 * var(--qscore-spacing-md)) 0;
+/* An extra scorer's per-query badge: narrower, with the scorer's name under a score the
+   same size as the main badge's. */
+.qscore-query-badge.extra-score {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 70px;
+  margin-left: var(--qscore-badge-gap);
+  line-height: 1.1;
   border-radius: 0;
-  border-top-right-radius: var(--qscore-border-radius);
-  border-bottom-right-radius: var(--qscore-border-radius);
+}
+
+/* A badge with a scorer label stacks the label under its score. */
+.qscore-query-badge:has(> .query-score-label) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.qscore-query-badge .query-score-label {
+  overflow: hidden;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Per-query snapshot badge: starts its own group, a group gap after the previous one.
+   Only a row's leftmost badge has rounded corners; every other badge is square. */
+.qscore-query-badge.diff-score {
+  margin-left: var(--qscore-group-gap);
+  border-radius: 0;
+}
+
+/* The gap between the last badge and the query's title (the snapshot container is
+   empty, and so takes no room, unless snapshots are compared). */
+.result-header [data-query-row-target="diffScores"] {
+  margin-right: var(--qscore-spacing-lg);
 }
 
 /* Border radius adjustments for multiple scores - same DOM-position logic as the
@@ -87,6 +123,83 @@
 .case-score.diff-score .header-rating {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
+}
+
+/* An extra scorer's badge stands apart from its neighbors, so the
+   badge next to it keeps its rounded corners; only a snapshot comparison badge butts
+   against it. Short names like "AP@10" would leave the badge narrower than its number. */
+.case-score.extra-score {
+  margin-left: var(--qscore-spacing-md);
+  position: relative;
+}
+
+/* Removes the extra scorer; shown on hover or focus so the badge stays readable. */
+.case-score.extra-score .extra-score-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 2px;
+  font-size: 8px;
+  opacity: 0;
+  filter: invert(1);
+}
+
+.case-score.extra-score:hover .extra-score-remove,
+.case-score.extra-score .extra-score-remove:focus-visible {
+  opacity: 0.8;
+}
+
+@media (hover: none) {
+  .case-score.extra-score .extra-score-remove {
+    opacity: 0.8;
+  }
+}
+
+.case-score:has(+ .extra-score) .header-rating,
+.case-score.extra-score .header-rating {
+  border-radius: var(--qscore-border-radius);
+  min-width: 85px;
+}
+
+.case-score.extra-score .header-rating {
+  padding-inline: var(--qscore-spacing-md);
+}
+
+/* While snapshots are compared, the header shows only the snapshot badges: the current
+   case's widgets (graph, case score, extra scorers) step aside, and each snapshot badge
+   stands on its own with rounded corners. */
+.case-score-widget:has(.diff-score) > .case-score {
+  display: none;
+}
+
+/* A snapshot's group in the header: its heading over its badges, spaced like a query
+   row's column (badges a badge gap apart, groups a group gap apart). */
+.case-score-group-heading {
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--q-gray, #6c757d);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.case-score-group-badges {
+  display: flex;
+  gap: var(--qscore-badge-gap);
+}
+
+.case-score-group-badges .case-score {
+  margin: 0;
+}
+
+.case-score-widget:has(.diff-score) {
+  column-gap: var(--qscore-group-gap);
+}
+
+.case-score-widget .case-score.diff-score .header-rating {
+  border-radius: var(--qscore-border-radius);
+  min-width: 110px;
+  padding-inline: var(--qscore-spacing-md);
 }
 
 /* Graph styling */
@@ -184,4 +297,39 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Column headings over the query badges while snapshots are compared
+   (compare_headings_controller.js places each one over its column). */
+.compare-headings {
+  position: relative;
+  height: 1.6em;
+  margin-top: var(--qscore-spacing-lg);
+}
+
+/* A heading may be a little wider than its 90px column; it spills into the gap after it. */
+.compare-heading {
+  position: absolute;
+  bottom: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--q-gray, #6c757d);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.compare-headings:not([hidden]) + .results-list-element {
+  margin-top: var(--qscore-spacing-md);
+}
+
+/* A comparison without Now: the current search's badges step aside in each query row,
+   and the first snapshot badge takes the row's left edge. */
+.comparing-without-now .result-header > .qscore-query-badge {
+  display: none;
+}
+
+.comparing-without-now .result-header .qscore-query-badge.diff-score:first-child {
+  margin-left: calc(-1 * var(--qscore-spacing-xl));
+  border-top-left-radius: var(--qscore-border-radius);
+  border-bottom-left-radius: var(--qscore-border-radius);
 }

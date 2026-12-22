@@ -71,6 +71,32 @@ describe("QscoreQueryController", () => {
     expect(element.style.backgroundColor).not.toBe("")
   })
 
+  it("adds a badge per extra scorer after its own, and removes them when extras go", () => {
+    const query = { score: 0.8, maxScore: 1, text: "q1", numFound: 10 }
+    store.setLatestScoreInfo({
+      score: 0.8,
+      queries: {
+        1: {
+          ...query,
+          scorerName: "nDCG@10",
+          extras: { 5: { name: "AP@10", score: 0.25, maxScore: 1 } }
+        }
+      }
+    })
+    const controller = buildController(element)
+    QscoreQueryController.prototype.initialize.call(controller)
+    QscoreQueryController.prototype.connect.call(controller)
+
+    const badge = element.nextElementSibling
+    expect(badge.classList.contains("extra-score")).toBe(true)
+    expect(badge.textContent).toBe("0.25AP@10")
+    expect(element.querySelector(".query-score-label").textContent).toBe("nDCG@10")
+
+    store.setLatestScoreInfo({ score: 0.8, queries: { 1: query } })
+    expect(element.nextElementSibling).toBeNull()
+    expect(element.querySelector(".query-score-label")).toBeNull()
+  })
+
   it("re-renders when the store emits 'change' after connect", () => {
     const controller = buildController(element)
     QscoreQueryController.prototype.initialize.call(controller)

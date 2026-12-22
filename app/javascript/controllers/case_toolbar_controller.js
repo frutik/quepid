@@ -55,7 +55,17 @@ export default class extends Controller {
    * reach it. Nothing else would: the modal saves over the API and triggers a
    * rescore, while the header is server-rendered now.
    */
-  handleScorerSelected() {
+  handleScorerSelected(event) {
+    // The picker reads the case's scorers from its button when it opens; the button is outside the header frame.
+    const { scorer, extras } = event?.detail || {}
+    const trigger = this.element.querySelector("[data-pick-scorer-core-current-scorer-id-value]")
+    if (trigger && scorer) {
+      trigger.dataset.pickScorerCoreCurrentScorerIdValue = scorer.scorer_id ?? ""
+      trigger.dataset.pickScorerCoreCurrentScorerNameValue = scorer.name ?? ""
+      trigger.dataset.pickScorerCoreCurrentExtraScorerIdsValue = JSON.stringify(
+        (extras || []).map((extra) => extra.scorer_id)
+      )
+    }
     this.refetchHeader()
   }
 

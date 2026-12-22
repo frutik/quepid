@@ -25,6 +25,59 @@ describe("query scoring runtime", () => {
     })
   })
 
+  it("scores extra scorers next to the primary, keyed by scorer id", async () => {
+    const query = { docs: [], numFound: 0, options: {} }
+    const extra = {
+      scorerId: 8,
+      name: "AP@10",
+      score: () => Promise.resolve(0.4),
+      maxScore: () => 1
+    }
+    const broken = {
+      scorerId: 9,
+      name: "Broken",
+      score: () => {
+        throw new Error("bad scorer")
+      },
+      maxScore: () => 1
+    }
+
+    const result = await scoreQuery({
+      query,
+      docs: [],
+      ratingsStore: { bestDocs: () => [] },
+      scorer: { name: "nDCG@10", score: () => Promise.resolve(0.9), maxScore: () => 1 },
+      extraScorers: [extra, broken]
+    })
+
+    expect(result.score).toBe(0.9)
+    expect(result.scorerName).toBe("nDCG@10")
+    expect(result.extras).toEqual({
+      8: { score: 0.4, maxScore: 1, name: "AP@10" },
+      9: { score: null, maxScore: 1, name: "Broken" }
+    })
+  })
+
+  it("averages each extra scorer across queries, skipping its unscored queries", async () => {
+    const scorable = (queryId, score, extraScore) => ({
+      queryId,
+      score: () =>
+        Promise.resolve({
+          score,
+          maxScore: 1,
+          allRated: true,
+          extras: { 8: { score: extraScore, maxScore: 1, name: "AP@10" } }
+        })
+    })
+
+    const result = await scoreAllQueries({
+      scorableCollection: [scorable(1, 1, 0.2), scorable(2, 0.5, 0.6), scorable(3, 0, null)]
+    })
+
+    expect(result.extras[8].name).toBe("AP@10")
+    expect(result.extras[8].score).toBeCloseTo(0.4)
+  })
+
   it("preserves zero scores and scorer max-score defaults", async () => {
     const query = { docs: [], numFound: 0, options: {} }
     const result = await scoreQuery({

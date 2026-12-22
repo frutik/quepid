@@ -16,9 +16,10 @@ class CaseScoreManager
     if same_score_source? last_score, score_data
       if user_ratings_docs? last_score, score_data
         update_params = {
-          all_rated: score_data[:all_rated],
-          queries:   score_data[:queries],
-          score:     score_data[:score],
+          all_rated:    score_data[:all_rated],
+          queries:      score_data[:queries],
+          score:        score_data[:score],
+          extra_scores: score_data[:extra_scores],
         }
 
         last_score.update update_params
@@ -87,6 +88,7 @@ class CaseScoreManager
     return false if last_score.updated_at.blank?
 
     return false unless same_number? last_score, score_data
+    return false unless same_extra_scores? last_score, score_data
     return false if     last_score_old? last_score
     return false if     added_query? last_score, score_data
 
@@ -95,6 +97,12 @@ class CaseScoreManager
 
   def same_number? last_score, score_data
     last_score.score.to_d == score_data[:score].to_d
+  end
+
+  # Keys arrive as strings from JSON and as symbols after deep_symbolize_keys!.
+  def same_extra_scores? last_score, score_data
+    (last_score.extra_scores || {}).transform_keys(&:to_s) ==
+      (score_data[:extra_scores] || {}).to_h.transform_keys(&:to_s)
   end
 
   def last_score_old? last_score

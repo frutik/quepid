@@ -15,6 +15,7 @@ export default class extends CoreModalControllerBase {
   static targets = [
     "title",
     "limit",
+    "includeNow",
     "alert",
     "selections",
     "selectionTemplate",
@@ -49,6 +50,9 @@ export default class extends CoreModalControllerBase {
 
     const current = this.currentSelections()
     this.selectionValues = current.length > 0 ? [...current] : [""]
+    if (this.hasIncludeNowTarget) {
+      this.includeNowTarget.checked = this.snapshotBridgeOutlet.currentIncludeNow?.() ?? true
+    }
     await this.loadSnapshots()
   }
 
@@ -114,8 +118,19 @@ export default class extends CoreModalControllerBase {
       return
     }
 
+    const includeNow = this.hasIncludeNowTarget ? this.includeNowTarget.checked : true
+    if (!includeNow && selections.length < 2) {
+      this.showError("Pick at least two to compare: Current and a snapshot, or two snapshots.")
+      return
+    }
+
     const applied = await this.callBridge(
-      () => this.snapshotBridgeOutlet.apply({ selections, snapshotsUrl: this.snapshotsUrlValue }),
+      () =>
+        this.snapshotBridgeOutlet.apply({
+          selections,
+          includeNow,
+          snapshotsUrl: this.snapshotsUrlValue
+        }),
       "Could not fetch one or more snapshots!"
     )
     if (!applied) return

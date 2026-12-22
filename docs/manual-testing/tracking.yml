@@ -704,6 +704,10 @@ parts:
         result: pass
         notes: "branch-ui-diff sweep for the Stylelint/CSS-variable change (CSS only): Current :3000 vs diff baseline :3003 at 7c27a90e on a fresh copy of the dev database, 1280x900 unless noted; captures in .playwright-mcp/branch-ui-diff-stylelint/, not recorded in screen history. Covered: drawer open at 768x900; byte-identical. Not covered: drag resize, rapid toggling, reload reset."
         paths: ["app/javascript/controllers/pane_controller.js", "app/javascript/controllers/tune_relevance_controller.js", "app/views/core/index.html.erb", "app/javascript/controllers/case_toolbar_controller.js", "app/views/core/_case_toolbar.html.erb", "app/assets/stylesheets/panes.css", "app/assets/stylesheets/core-additions.css", "app/views/layouts/application.html.erb", "app/views/layouts/_head_common.html.erb", "app/views/layouts/_case_head.html.erb", "app/views/layouts/_case_workspace.html.erb"]
+      "4.25":
+        title: "Extra scorers next to the case scorer"
+        last_run: null
+        paths: ["app/models/case.rb", "app/models/case_extra_scorer.rb", "app/controllers/api/v1/case_scorers_controller.rb", "app/controllers/api/v1/case_scores_controller.rb", "app/services/case_score_manager.rb", "app/services/fetch_service.rb", "app/javascript/controllers/pick_scorer_core_controller.js", "app/views/core/_scorer_list_template.html.erb", "app/views/shared/_pick_scorer_core_modal.html.erb", "app/javascript/utils/scorer_catalog.js", "app/javascript/utils/query_scoring.js", "app/javascript/utils/diff_scores.js", "app/javascript/stores/case_score_store.js", "app/javascript/controllers/qscore_case_controller.js", "app/javascript/controllers/qscore_query_controller.js", "app/javascript/controllers/diff_case_scores_controller.js"]
 
   "05":
     file: 05-core-workbench-history-snapshots-and-annotations.md

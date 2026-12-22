@@ -66,6 +66,7 @@ export class QueryDocumentsStore extends EventTarget {
     this._caseDiffs = searchers.map((searcher) => ({
       name: searcher.name || "Snapshot",
       version: searcher.version ?? null,
+      ...(searcher.snapshotId != null && { snapshotId: searcher.snapshotId, time: searcher.time }),
       score: searcher.score || { score: "?", allRated: false }
     }))
     this.dispatchEvent(new CustomEvent("change", { detail: this.changeDetail() }))
